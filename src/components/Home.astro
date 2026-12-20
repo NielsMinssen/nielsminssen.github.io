@@ -1,0 +1,243 @@
+---
+import { Image } from "astro:assets";
+import Layout from "../layouts/Layout.astro";
+import Icon from "./Icon.astro";
+import AskProfile from "./AskProfile.astro";
+import {
+  profile, focus, services, stack, experience, education, languages, articles, type Lang,
+} from "../data/profile";
+import { ui, otherLang, homePath, formatRange } from "../i18n";
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const t = ui[lang];
+const other = otherLang(lang);
+const current = experience.find((e) => !e.end);
+
+const sections = [
+  ["about", t.nav.about],
+  ["services", t.nav.services],
+  ["experience", t.nav.experience],
+  ["education", t.nav.education],
+  ["articles", t.nav.articles],
+  ["contact", t.nav.contact],
+] as const;
+
+const builtAt = new Intl.DateTimeFormat(lang === "fr" ? "fr-FR" : "en-GB", { dateStyle: "long" }).format(new Date());
+const commit = process.env.GITHUB_SHA?.slice(0, 7);
+const repo = "https://github.com/NielsMinssen/nielsminssen.github.io";
+const pad = (n: number) => String(n).padStart(2, "0");
+---
+<Layout lang={lang}>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href={homePath(lang)} aria-label={profile.name}>
+        <span class="monogram">NM</span>
+        <span class="brand-name">{profile.name}</span>
+      </a>
+      <nav class="nav" aria-label="Sections">
+        {sections.map(([id, label]) => <a href={`#${id}`}>{label}</a>)}
+      </nav>
+      <div class="actions">
+        <a class="lang" href={homePath(other)} hreflang={other} lang={other}>
+          <span aria-current={lang === "fr" ? "true" : undefined}>FR</span>
+          <span aria-current={lang === "en" ? "true" : undefined}>EN</span>
+        </a>
+        <button class="icon-btn" id="theme-toggle" type="button" aria-label={t.theme} title={t.theme}>
+          <Icon name="contrast" />
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ── Hero ─────────────────────────────────────── -->
+    <section class="hero">
+      <div class="hero-text">
+      {current && (
+        <p class="status">
+          <span class="pulse" aria-hidden="true"></span>
+          <span class="status-role">{current.role[lang]} · </span>{current.company}
+        </p>
+      )}
+      <h1>{profile.name}</h1>
+      <p class="hero-title">{profile.title[lang]}</p>
+      <p class="hero-intro">{profile.intro[lang]}</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="#contact">{t.contactMe}</a>
+        <span class="hero-links">
+          <a class="icon-btn" href={profile.links.github} aria-label="GitHub" title="GitHub"><Icon name="github" size={18} /></a>
+          <a class="icon-btn" href={profile.links.linkedin} aria-label="LinkedIn" title="LinkedIn"><Icon name="linkedin" size={18} /></a>
+        </span>
+      </div>
+      <p class="hero-meta mono"><Icon name="pin" size={14} /> {profile.location[lang]}</p>
+      </div>
+      <AskProfile lang={lang} />
+    </section>
+
+    <!-- ── Profil ───────────────────────────────────── -->
+    <section id="about" class="section">
+      <h2 class="section-title"><span class="mono">{pad(1)}</span>{t.nav.about}</h2>
+      <div class="section-body">
+        <h3 class="label">{t.focus}</h3>
+        <ul class="focus reveal">
+          {focus.map((f) => <li>{f[lang]}</li>)}
+        </ul>
+
+        <div class="split">
+          <div class="reveal">
+            <h3 class="label">{t.stack}</h3>
+            <dl class="stack">
+              {stack.map((g) => (
+                <div>
+                  <dt>{g.group[lang]}</dt>
+                  <dd><ul class="chips">{g.items.map((item) => <li class="mono">{item}</li>)}</ul></dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <div class="reveal">
+            <h3 class="label">{t.languages}</h3>
+            <dl class="langs">
+              {languages.map((l) => (
+                <div><dt>{l.name[lang]}</dt><dd>{l.level[lang]}</dd></div>
+              ))}
+            </dl>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── Services ─────────────────────────────────── -->
+    <section id="services" class="section">
+      <h2 class="section-title"><span class="mono">{pad(2)}</span>{t.services}</h2>
+      <div class="section-body">
+        <ul class="cards">
+          {services.map((s, i) => (
+            <li class="card reveal">
+              <span class="card-index mono">{pad(i + 1)}</span>
+              <h3>{s.title[lang]}</h3>
+              <p>{s.description[lang]}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+
+    <!-- ── Expérience ───────────────────────────────── -->
+    <section id="experience" class="section">
+      <h2 class="section-title"><span class="mono">{pad(3)}</span>{t.experience}</h2>
+      <div class="section-body">
+        <ol class="timeline">
+          {experience.map((exp) => (
+            <li class="entry reveal">
+              <Image class="logo" src={exp.logo} alt="" width={88} height={88} />
+              <div>
+                <div class="entry-head">
+                  <h3>{exp.role[lang]}</h3>
+                  <span class="date mono">{formatRange(exp.start, exp.end, lang)}</span>
+                </div>
+                <p class="entry-sub">{exp.company} · {exp.context[lang]}</p>
+                <ul class="bullets">
+                  {exp.bullets.map((b) => <li>{b[lang]}</li>)}
+                </ul>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+
+    <!-- ── Formation ────────────────────────────────── -->
+    <section id="education" class="section">
+      <h2 class="section-title"><span class="mono">{pad(4)}</span>{t.education}</h2>
+      <div class="section-body">
+        <ol class="timeline">
+          {education.map((ed) => (
+            <li class="entry reveal">
+              <Image class="logo" src={ed.logo} alt="" width={88} height={88} />
+              <div>
+                <div class="entry-head">
+                  <h3>{ed.school}</h3>
+                  <span class="date mono">{ed.years}</span>
+                </div>
+                <p class="entry-sub">{ed.degree[lang]}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
+
+    <!-- ── Articles ─────────────────────────────────── -->
+    <section id="articles" class="section">
+      <h2 class="section-title"><span class="mono">{pad(5)}</span>{t.articles}</h2>
+      <div class="section-body">
+        <p class="note">{t.articlesNote}</p>
+        <ul class="articles">
+          {articles.map((a) => (
+            <li class="reveal">
+              <a href={a.url} lang="fr">
+                <span>
+                  <span class="article-title">{a.title}</span>
+                  <span class="article-excerpt">{a.excerpt}</span>
+                </span>
+                <Icon name="arrow" class="arrow" size={18} />
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+
+    <!-- ── Contact ──────────────────────────────────── -->
+    <section id="contact" class="section">
+      <h2 class="section-title"><span class="mono">{pad(6)}</span>{t.contact}</h2>
+      <div class="section-body">
+        <div class="contact reveal">
+          <p>{t.contactText}</p>
+          <div class="contact-email">
+            <a class="mono" href={`mailto:${profile.email}`}>{profile.email}</a>
+            <button class="icon-btn" id="copy-email" type="button" data-email={profile.email} aria-label="Copy" title="Copy">
+              <Icon name="copy" class="i-copy" /><Icon name="check" class="i-check" />
+            </button>
+          </div>
+          <div class="contact-links">
+            <a class="btn" href={`tel:${profile.phone.replace(/\s/g, "")}`}><Icon name="phone" /> {profile.phone}</a>
+            <a class="btn" href={profile.links.linkedin}><Icon name="linkedin" /> LinkedIn</a>
+            <a class="btn" href={profile.links.github}><Icon name="github" /> GitHub</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer mono">
+    <span>© {new Date().getFullYear()} {profile.name}</span>
+    <span>
+      {t.builtWith} · <a href={repo}>{t.updated} {builtAt}{commit && <> · {commit}</>}</a>
+    </span>
+  </footer>
+</Layout>
+
+<script>
+  const root = document.documentElement;
+  document.getElementById("theme-toggle")?.addEventListener("click", () => {
+    const dark = root.dataset.theme
+      ? root.dataset.theme === "dark"
+      : matchMedia("(prefers-color-scheme: dark)").matches;
+    const next = dark ? "light" : "dark";
+    const apply = () => {
+      root.dataset.theme = next;
+      localStorage.setItem("theme", next);
+    };
+    document.startViewTransition ? document.startViewTransition(apply) : apply();
+  });
+
+  const copy = document.getElementById("copy-email");
+  copy?.addEventListener("click", async () => {
+    await navigator.clipboard.writeText(copy.dataset.email ?? "");
+    copy.classList.add("done");
+    setTimeout(() => copy.classList.remove("done"), 1600);
+  });
+</script>

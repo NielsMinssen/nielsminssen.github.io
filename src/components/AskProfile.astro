@@ -1,0 +1,213 @@
+---
+// « Interrogez mon profil » : recherche en texte libre dans le contenu du site.
+// L'index est construit à partir de profile.ts ; la recherche tourne dans le navigateur (src/search.ts).
+import {
+  profile, services, focus, experience, education, languages, stack, articles, searchSuggestions, type Lang,
+} from "../data/profile";
+import { formatRange } from "../i18n";
+import type { Doc } from "../search";
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const fr = lang === "fr";
+
+const docs: Doc[] = [
+  ...services.map((s) => ({ source: `services · ${s.title[lang]}`, text: s.description[lang], keywords: s.title[lang] })),
+  ...focus.map((f) => ({ source: fr ? "profil" : "profile", text: f[lang] })),
+  ...experience.flatMap((e) =>
+    e.bullets.map((b) => ({
+      source: `${e.company} · ${formatRange(e.start, e.end, lang)}`,
+      text: b[lang],
+      keywords: `${e.company} ${e.role[lang]} ${fr ? "expérience poste travail" : "experience job work"}`,
+    })),
+  ),
+  ...education.map((e) => ({
+    source: fr ? "formation" : "education",
+    text: `${e.school} (${e.years}) : ${e.degree[lang]}`,
+    keywords: fr ? "études étudié diplôme école formation" : "study studied degree school education",
+  })),
+  {
+    source: fr ? "langues" : "languages",
+    text: languages.map((l) => `${l.name[lang]} : ${l.level[lang]}`).join(" · "),
+    keywords: fr ? "parles langue anglais" : "speak language",
+  },
+  ...stack.map((g) => ({
+    source: `stack · ${g.group[lang]}`,
+    text: g.items.join(', '),
+    keywords: fr ? 'outils technologies stack langages compétences connais maîtrises' : 'tools technologies stack languages skills know',
+  })),
+  ...articles.map((a) => ({
+    source: fr ? "article" : "article",
+    text: `${a.title} : ${a.excerpt}`,
+    keywords: fr ? "article blog écrit rédigé publié" : "article blog written published",
+  })),
+  {
+    source: "contact",
+    text: `${fr ? "Email" : "Email"} : ${profile.email} · ${fr ? "téléphone" : "phone"} : ${profile.phone} · LinkedIn · GitHub`,
+    keywords: fr ? "contacter joindre écrire mail appeler recruter" : "contact reach write mail call hire",
+  },
+  {
+    source: fr ? "localisation" : "location",
+    text: fr ? `Basé à ${profile.location.fr}` : `Based in ${profile.location.en}`,
+    keywords: fr ? "habites ville région où localisation basé" : "live city region where location based",
+  },
+];
+
+const t = fr
+  ? {
+      title: "Interrogez mon profil",
+      placeholder: "Posez une question sur mon parcours…",
+      submit: "Chercher",
+      none: "Rien de pertinent dans mon profil. Le plus simple : écrivez-moi à",
+      note: "recherche locale · aucune donnée envoyée",
+      results: "passages",
+    }
+  : {
+      title: "Ask my profile",
+      placeholder: "Ask anything about my background…",
+      submit: "Search",
+      none: "Nothing relevant in my profile. The easiest way: email me at",
+      note: "runs locally · no data sent",
+      results: "passages",
+    };
+---
+<div class="ask" data-docs={JSON.stringify(docs)}>
+  <div class="ask-head mono">
+    <span><span class="ask-fn">profile</span>.search(<span class="ask-arg">q</span>)</span>
+    <span class="ask-badge">TF-IDF</span>
+  </div>
+
+  <form class="ask-form" role="search">
+    <label class="sr-only" for={`ask-${lang}`}>{t.title}</label>
+    <input id={`ask-${lang}`} class="ask-input" type="search" name="q" placeholder={t.placeholder} autocomplete="off" enterkeyhint="search" />
+    <button class="ask-submit" type="submit" aria-label={t.submit}>↵</button>
+  </form>
+
+  <div class="ask-chips">
+    {searchSuggestions.map((s) => <button type="button" class="ask-chip">{s[lang]}</button>)}
+  </div>
+
+  <div class="ask-results" aria-live="polite" hidden>
+    <p class="ask-meta mono"></p>
+    <ol class="ask-list"></ol>
+    <p class="ask-none" hidden>{t.none} <a href={`mailto:${profile.email}`}>{profile.email}</a>.</p>
+  </div>
+
+  <div class="ask-foot mono">{t.note}</div>
+</div>
+
+<style is:global>
+  /* global : les résultats sont créés en JS (sans attribut de scope) ; tout est préfixé par .ask */
+  .ask {
+    margin-top: 1rem; border: 1px solid var(--border); border-radius: var(--radius);
+    background: var(--surface); overflow: hidden;
+  }
+  .ask-head, .ask-foot {
+    display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+    font-size: .72rem; color: var(--faint); padding: .6rem 1rem;
+  }
+  .ask-head { border-bottom: 1px solid var(--border); color: var(--muted); }
+  .ask-fn { color: var(--accent); }
+  .ask-arg { color: var(--text); }
+  .ask-badge { border: 1px solid var(--border); border-radius: 5px; padding: 0 .4rem; font-size: .65rem; letter-spacing: .06em; }
+  .ask-foot { border-top: 1px solid var(--border); }
+
+  .ask-form { display: flex; gap: .5rem; padding: 1rem 1rem 0; }
+  .ask-input {
+    flex: 1; min-width: 0; height: 40px; padding: 0 .85rem;
+    font: inherit; font-size: .92rem; color: var(--text);
+    background: var(--bg); border: 1px solid var(--border-strong); border-radius: 9px;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .ask-input::placeholder { color: var(--faint); }
+  .ask-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .ask-submit {
+    width: 40px; height: 40px; flex: none; border-radius: 9px; cursor: pointer;
+    font-family: var(--mono); font-size: 1rem;
+    background: var(--text); color: var(--bg); border: 0;
+  }
+
+  .ask-chips { display: flex; flex-wrap: wrap; gap: .4rem; padding: .75rem 1rem 1rem; }
+  .ask-chip {
+    font: inherit; font-size: .75rem; line-height: 1.3; text-align: left; cursor: pointer;
+    color: var(--muted); background: transparent;
+    border: 1px solid var(--border); border-radius: 999px; padding: .3rem .7rem;
+    transition: color .15s, border-color .15s;
+  }
+  .ask-chip:hover { color: var(--text); border-color: var(--border-strong); }
+
+  .ask-results { padding: 0 1rem 1rem; }
+  .ask-meta { font-size: .7rem; color: var(--faint); margin-bottom: .6rem; }
+  .ask-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
+  .ask-list li {
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: .3rem; padding: .75rem .85rem; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--bg);
+    animation: ask-in .3s var(--ease) both;
+  }
+  .ask-list li:nth-child(2) { animation-delay: .06s; }
+  .ask-list li:nth-child(3) { animation-delay: .12s; }
+  .ask-src { display: flex; align-items: center; gap: .6rem; font-family: var(--mono); font-size: .68rem; color: var(--faint); }
+  .ask-src span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ask-bar { width: 48px; height: 3px; border-radius: 3px; flex: none; background: linear-gradient(90deg, var(--accent) calc(var(--s) * 100%), var(--border) 0); }
+  .ask-text { font-size: .9rem; color: var(--text); line-height: 1.55; }
+  .ask-text mark { background: var(--accent-soft); color: inherit; border-radius: 3px; padding: 0 .1em; }
+  .ask-none { font-size: .9rem; color: var(--muted); }
+  .ask-none a { color: var(--accent); }
+  @keyframes ask-in { from { opacity: 0; translate: 0 6px; } }
+  @media (prefers-reduced-motion: reduce) { .ask-list li { animation: none; } }
+
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+
+<script>
+  import { createIndex, stem, type Doc } from "../search";
+
+  for (const root of document.querySelectorAll<HTMLElement>(".ask")) {
+    const search = createIndex(JSON.parse(root.dataset.docs!) as Doc[]);
+    const form = root.querySelector("form")!;
+    const input = root.querySelector<HTMLInputElement>(".ask-input")!;
+    const results = root.querySelector<HTMLElement>(".ask-results")!;
+    const meta = root.querySelector<HTMLElement>(".ask-meta")!;
+    const list = root.querySelector<HTMLElement>(".ask-list")!;
+    const none = root.querySelector<HTMLElement>(".ask-none")!;
+
+    /** Texte avec les mots de la question surlignés (construit en DOM, sans innerHTML). */
+    function highlighted(text: string, terms: Set<string>) {
+      const p = document.createElement("p");
+      p.className = "ask-text";
+      for (const part of text.split(/([\p{L}\p{N}]+)/u)) {
+        if (part.length > 1 && terms.has(stem(part))) {
+          const m = document.createElement("mark"); m.textContent = part; p.append(m);
+        } else p.append(part);
+      }
+      return p;
+    }
+
+    function run(q: string) {
+      q = q.trim();
+      if (!q) { results.hidden = true; return; }
+      const t0 = performance.now();
+      const { hits, terms } = search(q);
+      const ms = (performance.now() - t0).toFixed(1);
+      results.hidden = false;
+      meta.textContent = `${hits.length} passage${hits.length > 1 ? "s" : ""} · ${ms} ms`;
+      none.hidden = hits.length > 0;
+      list.replaceChildren(...hits.map((h) => {
+        const li = document.createElement("li");
+        const src = document.createElement("div"); src.className = "ask-src";
+        const label = document.createElement("span"); label.textContent = h.source;
+        const bar = document.createElement("span"); bar.className = "ask-bar";
+        bar.style.setProperty("--s", String(Math.min(1, h.score)));
+        const score = document.createElement("span"); score.textContent = h.score.toFixed(2);
+        src.append(label, bar, score);
+        li.append(src, highlighted(h.text, terms));
+        return li;
+      }));
+    }
+
+    form.addEventListener("submit", (e) => { e.preventDefault(); run(input.value); });
+    for (const chip of root.querySelectorAll<HTMLButtonElement>(".ask-chip")) {
+      chip.addEventListener("click", () => { input.value = chip.textContent ?? ""; run(input.value); });
+    }
+  }
+</script>
